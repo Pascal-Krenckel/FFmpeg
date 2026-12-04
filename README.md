@@ -59,19 +59,26 @@ FFmpeg 9.0+ ("Lei")
 | swresample | 7 |
 | swscale | 10 |
 
-### Installation
+## Installation
 
-Install the wrapper from NuGet:
+The native FFmpeg libraries come as separate NuGet packages, built automatically from the latest [BtbN FFmpeg builds](https://github.com/BtbN/FFmpeg-Builds/releases).
 
-```bash
-dotnet add package FFmpegDotNet
-```
+| Package | Contents |
+|---|---|
+| `FFmpegDotNet.bin.lgpl` | LGPL builds for all platforms (recommended) |
+| `FFmpegDotNet.bin.gpl` | GPL builds for all platforms |
+| `FFmpegDotNet.bin.{lgpl\|gpl}.win64` | Windows x64 only |
+| `FFmpegDotNet.bin.{lgpl\|gpl}.linux64` | Linux x64 only |
+| `FFmpegDotNet.bin.{lgpl\|gpl}.winarm64` | Windows ARM64 only |
+| `FFmpegDotNet.bin.{lgpl\|gpl}.linuxarm64` | Linux ARM64 only |
 
-If you don't already have FFmpeg installed on your system, the [![NuGet](https://img.shields.io/nuget/v/FFmpegDotNet.bin.winx64.svg)](https://www.nuget.org/packages/FFmpegDotNet.bin.winx64.svg/) [FFmpegDotNet.bin.winx64](https://www.nuget.org/packages/FFmpegDotNet.bin.winx64/) package bundles the LGPL FFmpeg binaries for Windows x64:
+    dotnet add package FFmpegDotNet.bin.lgpl
 
-```bash
-dotnet add package FFmpegDotNet.bin.winx64
-```
+The libraries are copied to `ffmpeg/{os}-{arch}/` in your output folder, where the loader finds them automatically. Pick the package version that matches the FFmpeg version this library supports (for example 8.1.x).
+
+> **Note:** `FFmpegDotNet.bin.winx64` is deprecated. Use `FFmpegDotNet.bin.lgpl` or `FFmpegDotNet.bin.lgpl.win64` instead.
+
+**Licensing:** the LGPL packages are LGPL v3 and the GPL packages are GPL v3. Using a GPL package puts your application under the GPL.
 
 ### Loading FFmpeg Libraries
 
