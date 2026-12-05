@@ -49,7 +49,16 @@ public readonly unsafe struct DeviceContext_ref : IEquatable<DeviceContext_ref>,
     /// <summary>
     /// Returns the internal hwctx as VulkanDeviceContext
     /// </summary>
-    public VulkanDeviceContext AsVulkan() => new((_AVVulkanDeviceContext*)Pointer->hwctx);
+    /// <exception cref="InvalidOperationException">The device is not a Vulkan device.</exception>
+    public VulkanDeviceContext AsVulkan() => DeviceType == DeviceType.Vulkan
+        ? new((_AVVulkanDeviceContext*)Pointer->hwctx)
+        // hwctx has a different layout for every device type; reading it as Vulkan would read foreign memory.
+        : throw new InvalidOperationException($"The device context is a {DeviceType} device, not a Vulkan device.");
+
+    /// <summary>
+    /// True if the instance does not contain any device context.
+    /// </summary>
+    public bool IsEmpty => buffer == null || *buffer == null;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DeviceContext_ref"/> struct.
@@ -68,7 +77,7 @@ public readonly unsafe struct DeviceContext_ref : IEquatable<DeviceContext_ref>,
     /// </summary>
     /// <param name="obj">The object to compare with the current object.</param>
     /// <returns><see langword="true"/> if the objects are equal; otherwise, <see langword="false"/>.</returns>
-    public override bool Equals(object? obj) => obj == null ? *buffer == null : obj is DeviceContext_ref d && Equals(d);
+    public override bool Equals(object? obj) => obj == null ? IsEmpty : obj is DeviceContext_ref d && Equals(d);
 
     /// <summary>
     /// Determines whether the current <see cref="DeviceContext_ref"/> is equal to another instance of <see cref="DeviceContext_ref"/>.
@@ -95,8 +104,11 @@ public readonly unsafe struct DeviceContext_ref : IEquatable<DeviceContext_ref>,
             : new DeviceContext(dev);
     }
 
-    /// <inheritdoc cref="_AVHWDeviceContext.type" />
-    public DeviceType DeviceType => (DeviceType)Pointer->type;
+    /// <summary>
+    /// Gets the type of the referenced hardware device, or <see cref="DeviceType.None"/> if no device is set
+    /// (e.g. a codec context decoding in software).
+    /// </summary>
+    public DeviceType DeviceType => IsEmpty ? DeviceType.None : (DeviceType)Pointer->type;
 
     /// <inheritdoc />
     public void SetReferencedObject(DeviceContext? device)

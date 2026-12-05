@@ -27,11 +27,25 @@ public unsafe class FramesContext : IDisposable, IEquatable<FramesContext?>, IAV
     /// </summary>
     public void Dispose()
     {
+        Release();
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    /// Releases the buffer reference if <see cref="Dispose()"/> was not called.
+    /// </summary>
+    ~FramesContext() => Release();
+
+    private void Release()
+    {
         // Un-reference the buffer when disposing the object
         AutoGen._AVBufferRef* buf = buffer;
-        ffmpeg.av_buffer_unref(&buf);
         buffer = null;
+        ffmpeg.av_buffer_unref(&buf);
     }
+
+    // The referenced native context, or null once disposed.
+    private nint Data => buffer == null ? 0 : (nint)buffer->data;
 
     /// <summary>
     /// Determines whether the specified object is equal to the current <see cref="FramesContext"/>.
@@ -46,14 +60,14 @@ public unsafe class FramesContext : IDisposable, IEquatable<FramesContext?>, IAV
     /// <param name="other">The <see cref="FramesContext"/> to compare with.</param>
     /// <returns>true if the specified <see cref="FramesContext"/> is equal to the current one; otherwise, false.</returns>
     public bool Equals(FramesContext? other) =>
-        // Compare the data pointers of the buffers
-        other is not null && EqualityComparer<nint>.Default.Equals((nint)buffer->data, (nint)other.buffer->data);
+        // Compare the data pointers of the buffers (null-safe: either side may be disposed).
+        other is not null && (ReferenceEquals(this, other) || (Data != 0 && Data == other.Data));
 
     /// <summary>
     /// Returns a hash code for the current <see cref="FramesContext"/>.
     /// </summary>
     /// <returns>A hash code for the current <see cref="FramesContext"/>.</returns>
-    public override int GetHashCode() => HashCode.Combine((nint)buffer->data);
+    public override int GetHashCode() => HashCode.Combine(Data);
 
     /// <summary>
     /// Determines whether two <see cref="FramesContext"/> instances are equal.
