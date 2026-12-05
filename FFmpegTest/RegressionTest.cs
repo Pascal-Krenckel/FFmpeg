@@ -175,6 +175,17 @@ public class RegressionTest
     }
 
     [TestMethod]
+    public void HardwareDeviceContext_Software_ReportsNone()
+    {
+        // A software codec context has no device: DeviceType used to throw, AsVulkan read foreign memory.
+        using FFmpeg.Codecs.CodecContext context = FFmpeg.Codecs.CodecContext.Allocate(null);
+        Assert.IsTrue(context.HardwareDeviceContext.IsEmpty);
+        Assert.AreEqual(FFmpeg.HW.DeviceType.None, context.HardwareDeviceContext.DeviceType);
+        _ = Assert.Throws<InvalidOperationException>(() => context.HardwareDeviceContext.AsVulkan());
+        _ = Assert.Throws<ArgumentException>(() => FFmpeg.HW.DeviceContext.Create(FFmpeg.HW.DeviceType.None));
+    }
+
+    [TestMethod]
     public void AVBuffer_ReplaceWithIBuffer_UsesNewReference()
     {
         using FFmpeg.Collections.AVBuffer target = FFmpeg.Collections.AVBuffer.Allocate(16);
