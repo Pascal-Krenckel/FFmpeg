@@ -68,7 +68,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ github.ref_name }}" \
-            --generate-notes \
-            --title "${{ github.ref_name }}" \
-            release-assets/*.zip
+          # A release drafted beforehand and published from GitHub (which pushes the tag)
+          # already exists: attach the archives to it and keep its notes.
+          if gh release view "${{ github.ref_name }}" > /dev/null 2>&1; then
+            gh release upload "${{ github.ref_name }}" release-assets/*.zip --clobber
+          else
+            gh release create "${{ github.ref_name }}" \
+              --generate-notes \
+              --title "${{ github.ref_name }}" \
+              release-assets/*.zip
+          fi
