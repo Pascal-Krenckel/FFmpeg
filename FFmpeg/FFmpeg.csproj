@@ -36,10 +36,17 @@
 		<IncludeSymbols>True</IncludeSymbols>
 		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
 		<PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
-		<Version>9.9.4.0</Version>
+		<Version>9.9.5.0</Version>
 		<PackageReleaseNotes>
 			FFmpeg 9.0.1 - "Lei"
 			Version numbering scheme changed: FFMpegMajor.Major.Minor.Patch
+			--- 9.9.5.0 ---
+			BugFix: MediaSource crashed (ExecutionEngineException) with a hardware device type set when a stream has no decoder (e.g. data streams): avcodec_get_hw_config was called with a null codec.
+			BugFix: Hardware decoding fell over instead of falling back to software when the device or the hardware pixel format is not available; SetHWDeviceType reports device creation errors and no longer leaks the device when called twice.
+			BugFix: ReceiveFrame no longer overwrites the buffers of a frame that is still referenced elsewhere when transferring hardware frames.
+			BugFix: DeviceContext_ref/FramesContext_ref.AsVulkan read non-Vulkan devices as Vulkan; DeviceContext_ref.DeviceType returns None instead of throwing for software contexts; DeviceContext/FramesContext equality after Dispose and missing finalizers.
+			New: DeviceContext.Create(DeviceType, string?) to share one hardware device between decoders and filters; DeviceContext_ref.IsEmpty.
+
 			--- 9.9.4.0 ---
 			Codecs, FFmpeg.Codecs.(Audio|Video|Image) contains multiple standard codecs which help you to create and configure encoders.
 			

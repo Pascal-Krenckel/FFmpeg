@@ -1566,6 +1566,11 @@ public sealed unsafe class CodecContext : Options.OptionQueryableBase, IDisposab
                     frame.TimeBase = context->time_base;
                 return res;
             }
+            // av_hwframe_transfer_data writes into buffers the frame already has, which may still be
+            // referenced elsewhere (e.g. a frame queued for display). Give it fresh ones, as
+            // avcodec_receive_frame does; a fresh frame keeps a requested software format.
+            if (frame.Frame->buf[0] != null)
+                ffmpeg.av_frame_unref(frame.Frame);
             res = ffmpeg.av_hwframe_transfer_data(frame.Frame, hardwareFrame.Frame, 0);
             if (res.IsError)
                 return res;
