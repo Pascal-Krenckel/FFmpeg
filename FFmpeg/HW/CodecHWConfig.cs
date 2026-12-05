@@ -23,16 +23,25 @@ public readonly unsafe struct CodecHWConfig : IEquatable<CodecHWConfig>
     /// Gets the available hardware configurations for the specified codec.
     /// </summary>
     /// <param name="codec">The codec to retrieve hardware configurations for.</param>
-    /// <returns>An array of <see cref="CodecHWConfig"/> representing the available hardware configurations.</returns>
+    /// <returns>
+    /// An array of <see cref="CodecHWConfig"/> representing the available hardware configurations,
+    /// or an empty array if <paramref name="codec"/> does not reference a codec
+    /// (e.g. a context allocated for a stream FFmpeg has no decoder for).
+    /// </returns>
     public static CodecHWConfig[] CodecHWConfigs(Codecs.Codec codec)
     {
-        List<CodecHWConfig> configs = []; // Correct initialization
+        // avcodec_get_hw_config dereferences the codec without a NULL check,
+        // so a null codec would crash the process with an access violation.
+        if (codec.codec == null)
+            return [];
+
+        List<CodecHWConfig> configs = [];
         AutoGen._AVCodecHWConfig* ptr;
         for (int i = 0; (ptr = ffmpeg.avcodec_get_hw_config(codec.codec, i)) != null; i++)
         {
             configs.Add(new(ptr));
         }
-        return [.. configs]; // Correct array creation
+        return [.. configs];
     }
 
     /// <summary>

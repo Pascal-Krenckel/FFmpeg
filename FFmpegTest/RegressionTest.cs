@@ -158,6 +158,34 @@ public class RegressionTest
     }
 
     [TestMethod]
+    public void CodecHWConfigs_NullCodec_ReturnsEmpty()
+    {
+        // avcodec_get_hw_config(NULL, i) dereferences NULL and crashed the process.
+        Assert.IsEmpty(FFmpeg.HW.CodecHWConfig.CodecHWConfigs(default));
+    }
+
+    [TestMethod]
+    public void SetHWDeviceType_ContextWithoutCodec_DoesNotCrash()
+    {
+        // MediaSource allocates a context without a codec for streams FFmpeg cannot decode
+        // (e.g. "Unsupported codec with id 0" data streams) and then sets the device type.
+        using FFmpeg.Codecs.CodecContext context = FFmpeg.Codecs.CodecContext.Allocate(null);
+        Assert.AreEqual<AVResult32>(AVResult32.OptionNotFound, context.SetHWDeviceType(FFmpeg.HW.DeviceType.D3D11VA));
+        Assert.AreEqual<AVResult32>(0, context.SetHWDeviceType(FFmpeg.HW.DeviceType.None));
+    }
+
+    [TestMethod]
+    public void HardwareDeviceContext_Software_ReportsNone()
+    {
+        // A software codec context has no device: DeviceType used to throw, AsVulkan read foreign memory.
+        using FFmpeg.Codecs.CodecContext context = FFmpeg.Codecs.CodecContext.Allocate(null);
+        Assert.IsTrue(context.HardwareDeviceContext.IsEmpty);
+        Assert.AreEqual(FFmpeg.HW.DeviceType.None, context.HardwareDeviceContext.DeviceType);
+        _ = Assert.Throws<InvalidOperationException>(() => context.HardwareDeviceContext.AsVulkan());
+        _ = Assert.Throws<ArgumentException>(() => FFmpeg.HW.DeviceContext.Create(FFmpeg.HW.DeviceType.None));
+    }
+
+    [TestMethod]
     public void AVBuffer_ReplaceWithIBuffer_UsesNewReference()
     {
         using FFmpeg.Collections.AVBuffer target = FFmpeg.Collections.AVBuffer.Allocate(16);

@@ -346,7 +346,13 @@ public sealed unsafe class CodecContext : Options.OptionQueryableBase, IDisposab
     /// </para>
     /// </summary>
     /// <param name="deviceType">The type of hardware device to use for acceleration.</param>
-    /// <returns>An <see cref="AVResult32"/> indicating the result of the operation.</returns>
+    /// <returns>
+    /// An <see cref="AVResult32"/> indicating the result of the operation:
+    /// <c>0</c> on success or when <paramref name="deviceType"/> is <see cref="HW.DeviceType.None"/>,
+    /// <see cref="AVResult32.OptionNotFound"/> if the codec has no matching hardware configuration
+    /// (always the case for a context without a codec), or the error returned while creating the device.
+    /// In every error case the context keeps decoding in software.
+    /// </returns>
     /// <exception cref="NotSupportedException">
     /// Thrown if the codec context is already open when attempting to set the hardware device type.
     /// </exception>
@@ -357,12 +363,16 @@ public sealed unsafe class CodecContext : Options.OptionQueryableBase, IDisposab
             throw new NotSupportedException("The hardware device type should be set before opening the codec.");
         }
 
+        hardwareConfig = default;
+        if (deviceType == HW.DeviceType.None)
+            return 0;
+
         // Find the hardware configuration that matches the specified device type and supports hardware device context.
+        // A context without a codec (e.g. a stream FFmpeg has no decoder for) yields no configurations.
         hardwareConfig = HW.CodecHWConfig.CodecHWConfigs(Codec)
             .FirstOrDefault(c => c.DeviceType == deviceType && c.Methods.HasFlag(HW.CodecHWConfigMethod.HwDeviceContext));
 
-        InitHW();
-        return hardwareConfig == default ? AVResult32.OptionNotFound : (AVResult32)0;
+        return hardwareConfig == default ? AVResult32.OptionNotFound : InitHW();
     }
 
     /// <summary>
@@ -371,25 +381,33 @@ public sealed unsafe class CodecContext : Options.OptionQueryableBase, IDisposab
     /// This method configures the codec context to use hardware acceleration if the hardware configuration supports it.
     /// </para>
     /// </summary>
-    private void InitHW()
+    /// <returns>The result of creating the hardware device.</returns>
+    private AVResult32 InitHW()
     {
         if (!hardwareConfig.Methods.HasFlag(HW.CodecHWConfigMethod.HwDeviceContext))
         {
-            return;
+            return AVResult32.OptionNotFound;
         }
+
+        // av_hwdevice_ctx_create overwrites the field without releasing it, so drop a
+        // device from an earlier call first instead of leaking it.
+        ffmpeg.av_buffer_unref(&context->hw_device_ctx);
 
         // Initialize hardware decoder with the specified device type.
         AVResult32 res = HW.HWInternalFunctions.HWDecoderInit(this, hardwareConfig.DeviceType);
 
         if (res.IsError)
         {
-            return;
+            // No device: decode in software rather than keeping a configuration nothing backs.
+            hardwareConfig = default;
+            return res;
         }
 
         // Notify the function pointer to handle format selection based on hardware configuration.
         // Use the statically rooted delegate: an inline conversion would create a
         // delegate that the GC may collect while FFmpeg still calls it.
         context->get_format = s_getFormatHW;
+        return 0;
     }
 
     private static readonly _AVCodecContext_get_format s_getFormatHWDelegate = GetFormatHW;
@@ -403,22 +421,26 @@ public sealed unsafe class CodecContext : Options.OptionQueryableBase, IDisposab
     /// </summary>
     /// <param name="context">A pointer to the <see cref="AutoGen._AVCodecContext"/> structure.</param>
     /// <param name="formats">A pointer to an array of pixel formats.</param>
-    /// <returns>The pixel format supported by the hardware device, or <see cref="_AVPixelFormat.AV_PIX_FMT_NONE"/> if none are supported.</returns>
+    /// <returns>
+    /// The pixel format supported by the hardware device. If the decoder does not offer it
+    /// (e.g. an unsupported profile), the choice of <c>avcodec_default_get_format</c>, which falls back to software decoding.
+    /// </returns>
     internal static AutoGen._AVPixelFormat GetFormatHW(AutoGen._AVCodecContext* context, AutoGen._AVPixelFormat* formats)
     {
         // Exceptions must not propagate into native code.
         try
         {
             // Retrieve the CodecContext from the opaque pointer.
-            if (context->opaque == null || GCHandle.FromIntPtr((nint)context->opaque).Target is not CodecContext ctx)
-                return _AVPixelFormat.AV_PIX_FMT_NONE;
-
-            // Check the list of formats and return the one that matches the hardware configuration.
-            for (int i = 0; formats[i] != _AVPixelFormat.AV_PIX_FMT_NONE; i++)
+            if (context->opaque != null && GCHandle.FromIntPtr((nint)context->opaque).Target is CodecContext ctx
+                && ctx.hardwareConfig.PixelFormat != PixelFormat.None)
             {
-                if (formats[i] == (_AVPixelFormat)ctx.hardwareConfig.PixelFormat)
+                // Check the list of formats and return the one that matches the hardware configuration.
+                for (int i = 0; formats[i] != _AVPixelFormat.AV_PIX_FMT_NONE; i++)
                 {
-                    return formats[i];
+                    if (formats[i] == (_AVPixelFormat)ctx.hardwareConfig.PixelFormat)
+                    {
+                        return formats[i];
+                    }
                 }
             }
         }
@@ -426,7 +448,9 @@ public sealed unsafe class CodecContext : Options.OptionQueryableBase, IDisposab
         {
         }
 
-        return _AVPixelFormat.AV_PIX_FMT_NONE;
+        // Returning AV_PIX_FMT_NONE would make the decoder fail; let FFmpeg pick a
+        // format instead, which falls back to software decoding.
+        return ffmpeg.avcodec_default_get_format(context, formats);
     }
 
 
@@ -1471,6 +1495,21 @@ public sealed unsafe class CodecContext : Options.OptionQueryableBase, IDisposab
             AVResult32 res = ffmpeg.avcodec_receive_frame(context, hardwareFrame.Frame);
             if (res.IsError || res == AVResult32.TryAgain)
                 return res;
+            if (hardwareFrame.Frame->hw_frames_ctx == null)
+            {
+                // The decoder fell back to software (get_format chose a software format), so the
+                // frame already is in system memory: av_hwframe_transfer_data would reject it.
+                ffmpeg.av_frame_unref(frame.Frame);
+                ffmpeg.av_frame_move_ref(frame.Frame, hardwareFrame.Frame);
+                if (frame.TimeBase.Numerator == 0)
+                    frame.TimeBase = context->time_base;
+                return res;
+            }
+            // av_hwframe_transfer_data writes into buffers the frame already has, which may still be
+            // referenced elsewhere (e.g. a frame queued for display). Give it fresh ones, as
+            // avcodec_receive_frame does; a fresh frame keeps a requested software format.
+            if (frame.Frame->buf[0] != null)
+                ffmpeg.av_frame_unref(frame.Frame);
             res = ffmpeg.av_hwframe_transfer_data(frame.Frame, hardwareFrame.Frame, 0);
             if (res.IsError)
                 return res;

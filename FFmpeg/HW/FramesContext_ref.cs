@@ -150,7 +150,11 @@ public readonly unsafe struct FramesContext_ref : IEquatable<FramesContext_ref>,
     /// <summary>
     /// Returns the internal hwctx as a VulkanFramesContext.
     /// </summary>
-    public Vulkan.VulkanFramesContext AsVulkan() => new((_AVVulkanFramesContext*)Pointer->hwctx);
+    /// <exception cref="InvalidOperationException">The frames do not belong to a Vulkan device.</exception>
+    public Vulkan.VulkanFramesContext AsVulkan() => DeviceContext.DeviceType == DeviceType.Vulkan
+        ? new((_AVVulkanFramesContext*)Pointer->hwctx)
+        // hwctx has a different layout for every device type; reading it as Vulkan would read foreign memory.
+        : throw new InvalidOperationException($"The frames context belongs to a {DeviceContext.DeviceType} device, not a Vulkan device.");
 
     unsafe _AVHWFramesContext* IAVPointer<_AVHWFramesContext>.Pointer => buffer == null || (*buffer) == null ? (_AVHWFramesContext*)null : (_AVHWFramesContext*)(*buffer)->data;
 
