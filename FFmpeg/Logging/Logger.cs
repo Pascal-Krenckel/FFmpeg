@@ -12,7 +12,8 @@ namespace FFmpeg.Logging;
 /// </remarks>
 public static class Logger
 {
-    private static readonly av_log_set_callback_callback _callback;
+    // The byte* variant: the format string is passed on to av_log_format_line2 unchanged.
+    private static readonly av_log_set_callback_callback_str _callback;
 
     // FFmpeg's print_prefix is state carried between av_log calls: a line can be logged in
     // several pieces, and only the first piece of a line gets the "[ctx @ 0x...]" prefix.
@@ -22,7 +23,7 @@ public static class Logger
     static unsafe Logger()
     {
         _callback = LogCallback;
-        ffmpeg.av_log_set_callback(_callback);
+        ffmpeg.av_log_set_callback((av_log_set_callback_callback_func)_callback);
     }
 
     /// <summary>

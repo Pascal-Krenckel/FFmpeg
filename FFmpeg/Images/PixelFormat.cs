@@ -817,8 +817,14 @@ public enum PixelFormat : int
     /// <summary>Special codec pixel format</summary>
     OHCODEC = AutoGen._AVPixelFormat.AV_PIX_FMT_OHCODEC,
 
-    ///// <inheritdoc cref="AutoGen._AVPixelFormat.AV_PIX_FMT_CUARRAY"/>
-    //CU_ARRAY = AutoGen._AVPixelFormat.AV_PIX_FMT_CUARRAY,
+    /// <summary>CUDA block-linear (opaque). data[0] is a CUarray in block-linear layout, e.g. from NVDEC opaque decode. Use for zero-copy to NVENC (CUDA array input).</summary>
+    CUARRAY = AutoGen._AVPixelFormat.AV_PIX_FMT_CUARRAY,
+
+    /// <summary>Planar XYZ 4:4:4, 36bpp, (msb) 12X, 12Y, 12Z (lsb), the 2-byte value for each X/Y/Z is stored as little-endian, the 4 lower bits are set to 0</summary>
+    XYZP12LE = AutoGen._AVPixelFormat.AV_PIX_FMT_XYZP12LE,
+
+    /// <summary>Planar XYZ 4:4:4, 36bpp, (msb) 12X, 12Y, 12Z (lsb), the 2-byte value for each X/Y/Z is stored as big-endian, the 4 lower bits are set to 0</summary>
+    XYZP12BE = AutoGen._AVPixelFormat.AV_PIX_FMT_XYZP12BE,
 
     /// <summary>Number of pixel formats, DO NOT USE THIS if you want to link with shared libav* because the number of formats might differ between versions</summary>
     __COUNT__ = AutoGen._AVPixelFormat.AV_PIX_FMT_NB,

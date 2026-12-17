@@ -82,6 +82,13 @@ public enum SampleFormat : int
     Int64Planar = AutoGen._AVSampleFormat.AV_SAMPLE_FMT_S64P,
 
     /// <summary>
+    /// DSD (Direct Stream Digital) bitstream, interleaved.
+    /// Each byte carries 8 consecutive one-bit samples, most significant bit first. One sample in the API sense is one such byte,
+    /// so the sample rate is 1/8th of the DSD bit rate.
+    /// </summary>
+    DSD = AutoGen._AVSampleFormat.AV_SAMPLE_FMT_DSD,
+
+    /// <summary>
     /// Total number of audio sample formats supported.
     /// This is not a valid sample format but an enumeration count. Do not use this value for actual sample format operations.
     /// </summary>

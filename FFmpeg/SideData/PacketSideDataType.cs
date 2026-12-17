@@ -270,6 +270,13 @@ public enum PacketSideDataType
     HEVCConf = _AVPacketSideDataType.AV_PKT_DATA_HEVC_CONF,
 
     /// <summary>
+    /// Parameters describing how to combine this gain map with its base image
+    /// to form an alternate rendition. The payload is an <c>AVGainMapParams</c>
+    /// structure defined in <c>libavutil/gain_map.h</c>.
+    /// </summary>
+    GainMapParams = _AVPacketSideDataType.AV_PKT_DATA_GAIN_MAP_PARAMS,
+
+    /// <summary>
     /// The number of packet side data types. This value is not part of the
     /// public API or ABI and may change when new side data types are added.
     /// It must remain the last enum value.
