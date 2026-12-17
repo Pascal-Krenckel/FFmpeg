@@ -36,10 +36,15 @@
 		<IncludeSymbols>True</IncludeSymbols>
 		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
 		<PackageLicenseFile>LICENSE.txt</PackageLicenseFile>
-		<Version>9.9.5.0</Version>
+		<Version>9.9.6.0</Version>
 		<PackageReleaseNotes>
-			FFmpeg 9.0.1 - "Lei"
+			FFmpeg 9.1 - "Gauss"
 			Version numbering scheme changed: FFMpegMajor.Major.Minor.Patch
+			--- 9.9.6.0 ---
+			FFmpeg 9.1: depends on FFmpeg.AutoGen 9.1.0.0 (FFmpegDotNet._AutoGen [9.1.0.0,10)); use FFmpeg 9.1 binaries.
+			New enum values: CodecID ASTC, RW2, IMM6, PCM_DVDA, PCM_PAMF, ADPCM_RHETOREX, ADPCM_IMA_CITRIX, ITUT_T35; PixelFormat CUARRAY, XYZP12LE, XYZP12BE; SampleFormat DSD (one byte of 8 one-bit samples, mapped to byte); FrameSideDataType DownmixMatrix, GainMapParams; PacketSideDataType GainMapParams.
+			Logger adapted to the changed av_log_set_callback_callback of FFmpeg.AutoGen 9.1; log output is unchanged.
+
 			--- 9.9.5.0 ---
 			BugFix: MediaSource crashed (ExecutionEngineException) with a hardware device type set when a stream has no decoder (e.g. data streams): avcodec_get_hw_config was called with a null codec.
 			BugFix: Hardware decoding fell over instead of falling back to software when the device or the hardware pixel format is not available; SetHWDeviceType reports device creation errors and no longer leaks the device when called twice.
