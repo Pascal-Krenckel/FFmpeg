@@ -1,4 +1,4 @@
-﻿using FFmpeg.Audio;
+using FFmpeg.Audio;
 using FFmpeg.Filters;
 using FFmpeg.Filters.AudioFilters;
 using FFmpeg.Filters.VideoFilters;

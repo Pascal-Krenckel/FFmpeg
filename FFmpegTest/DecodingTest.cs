@@ -1,4 +1,4 @@
-﻿using FFmpeg.Audio;
+using FFmpeg.Audio;
 using FFmpeg.Codecs;
 using FFmpeg.Formats;
 using FFmpeg.Images;
