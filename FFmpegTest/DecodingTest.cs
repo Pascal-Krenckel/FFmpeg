@@ -127,7 +127,10 @@ public class DecodingTest
                     return result;
                 result = codec.ReceiveFrame(frame);
             } while (result.IsTryAgain);
-        } while (!result.IsError && (frame.GetPresentationTimestamp() + frame.Duration) * frame.TimeBase < seek);
+            // Stop at the frame that contains the seek target. Comparing the middle of the frame, not its end,
+            // keeps rounded timestamps from picking the previous frame: in this file frame 122 has pts 182999 and
+            // duration 1501 (1/90000), so it ends exactly where frame 123 (pts 184500) starts.
+        } while (!result.IsError && (frame.GetPresentationTimestamp() + (frame.Duration / 2)) * frame.TimeBase < seek);
         return result;
     }
 
