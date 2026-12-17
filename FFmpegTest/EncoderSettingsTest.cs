@@ -1,4 +1,4 @@
-using FFmpeg;
+﻿using FFmpeg;
 using FFmpeg.Audio;
 using FFmpeg.Codecs;
 using FFmpeg.Codecs.Audio;
@@ -22,7 +22,11 @@ public class EncoderSettingsTest
 
     #region Helpers
 
-    private sealed record Packet(int Size, bool Key, long Pts, long Dts, long Duration);
+    /// <param name="Properties">
+    /// An empty packet with the properties of the encoded one, including its side data, e.g. the
+    /// <c>AV_PKT_DATA_SKIP_SAMPLES</c> that encoders such as AAC attach since FFmpeg 9.1 to mark their priming and padding.
+    /// </param>
+    private sealed record Packet(int Size, bool Key, long Pts, long Dts, long Duration, AVPacket Properties);
 
     private static void RequireEncoder(bool supported, string name)
     {
@@ -70,7 +74,9 @@ public class EncoderSettingsTest
             AVResult32 res;
             while (!(res = encoder.ReceivePacket(packet)).IsError)
             {
-                packets.Add((new Packet(packet.Size, packet.Flags.HasFlag(PacketFlags.Key), packet.PresentationTimestamp, packet.DecompressionTimestamp, packet.Duration), packet.Data.ToArray()));
+                AVPacket properties = AVPacket.Allocate();
+                packet.CopyProperties(properties);
+                packets.Add((new Packet(packet.Size, packet.Flags.HasFlag(PacketFlags.Key), packet.PresentationTimestamp, packet.DecompressionTimestamp, packet.Duration, properties), packet.Data.ToArray()));
                 packet.Unreference();
             }
             if (!res.IsTryAgain && res != AVResult32.EndOfFile)
@@ -99,8 +105,12 @@ public class EncoderSettingsTest
         return Encode(encoder, Enumerable.Range(0, count).Select(i => noise ? NoiseFrame(width, height, format, i, i) : GradientFrame(width, height, i)));
     }
 
-    /// <summary>Decodes the packets with a decoder opened from the encoder parameters.</summary>
-    private static (List<AVFrame> Frames, Profile Profile) DecodeAll(CodecContext encoder, IEnumerable<byte[]> packets)
+    /// <summary>
+    /// Decodes the packets with a decoder opened from the encoder parameters. The packets keep their side data, as
+    /// they would through a muxer and demuxer: since FFmpeg 9.1 decoders no longer skip the encoder's
+    /// <c>initial_padding</c> by themselves, the encoder marks it with <c>AV_PKT_DATA_SKIP_SAMPLES</c> instead.
+    /// </summary>
+    private static (List<AVFrame> Frames, Profile Profile) DecodeAll(CodecContext encoder, IEnumerable<(Packet Info, byte[] Data)> packets)
     {
         CodecParameters parameters = new();
         parameters.CopyFrom(encoder);
@@ -119,10 +129,11 @@ public class EncoderSettingsTest
                 frames.Add(frame);
             }
         }
-        foreach (byte[] data in packets.Where(d => d.Length > 0)) // e.g. FLAC's final packet only carries side data
+        foreach ((Packet info, byte[] data) in packets.Where(p => p.Data.Length > 0)) // e.g. FLAC's final packet only carries side data
         {
             using AVPacket packet = AVPacket.Allocate(data.Length);
             data.CopyTo(packet.Data);
+            info.Properties.CopyProperties(packet);
             decoder.SendPacket(packet).ThrowIfError();
             Receive();
         }
@@ -260,7 +271,7 @@ public class EncoderSettingsTest
         {
             Assert.IsTrue(TotalSize(bestPackets) < TotalSize(fastPackets), $"level 12 ({TotalSize(bestPackets)}) < level 0 ({TotalSize(fastPackets)})");
 
-            (List<AVFrame> frames, _) = DecodeAll(bestEncoder, bestPackets.Select(p => p.Data));
+            (List<AVFrame> frames, _) = DecodeAll(bestEncoder, bestPackets);
             short[] decoded = [.. frames.SelectMany(f => MemoryMarshal.Cast<byte, short>(f.GetData(0))[..(f.SampleCount * 2)].ToArray())];
             Assert.AreEqual(48000 * 2, decoded.Length);
             for (int i = 0; i < 1000; i++)
@@ -289,7 +300,7 @@ public class EncoderSettingsTest
         (List<(Packet Info, byte[] Data)> mpeg2, CodecContext mpeg2Encoder) = EncodeAudio(new Aac { Profile = AacProfile.Mpeg2LowComplexity, Bitrate = 128000 }, 1);
         using (mpeg2Encoder)
         {
-            (List<AVFrame> frames, _) = DecodeAll(mpeg2Encoder, mpeg2.Select(p => p.Data));
+            (List<AVFrame> frames, _) = DecodeAll(mpeg2Encoder, mpeg2);
             Assert.AreEqual(48000, frames.Sum(f => f.SampleCount), 1024);
             frames.ForEach(f => f.Dispose());
         }
@@ -355,7 +366,7 @@ public class EncoderSettingsTest
         encoder.Open(null).ThrowIfError();
         List<(Packet Info, byte[] Data)> packets = Encode(encoder, Enumerable.Range(0, 8).Select(i => GradientFrame(64, 64, i)));
         Assert.IsTrue(packets.All(p => p.Info.Pts == p.Info.Dts), "Baseline has no B-frames.");
-        (List<AVFrame> frames, Profile profile) = DecodeAll(encoder, packets.Select(p => p.Data));
+        (List<AVFrame> frames, Profile profile) = DecodeAll(encoder, packets);
         Assert.AreEqual(66, profile.ProfileID & 0xFF, $"Decoder sees profile {profile.ProfileID}.");
         Assert.AreEqual(8, frames.Count);
         frames.ForEach(f => f.Dispose());
@@ -406,7 +417,7 @@ public class EncoderSettingsTest
         using AVFrame original = NoiseFrame(64, 64, PixelFormat.YUV420P, 0, 7);
         byte[] luma = original.GetData(0).ToArray();
         List<(Packet Info, byte[] Data)> packets = Encode(encoder, [original.Clone()]);
-        (List<AVFrame> frames, _) = DecodeAll(encoder, packets.Select(p => p.Data));
+        (List<AVFrame> frames, _) = DecodeAll(encoder, packets);
         Assert.AreEqual(1, frames.Count);
         for (int row = 0; row < 64; row++)
             CollectionAssert.AreEqual(luma.AsSpan(row * original.LineSize[0], 64).ToArray(), frames[0].GetData(0).Slice(row * frames[0].LineSize[0], 64).ToArray(), "lossless");

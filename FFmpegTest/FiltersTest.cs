@@ -1,4 +1,4 @@
-using FFmpeg.Audio;
+﻿using FFmpeg.Audio;
 using FFmpeg.Filters;
 using FFmpeg.Filters.AudioFilters;
 using FFmpeg.Filters.VideoFilters;
@@ -365,7 +365,9 @@ public class FiltersTest
     public void Fade_StartsFromBlack()
     {
         using FilterGraph graph = FilterGraph.Allocate();
-        VideoBufferSource source = VideoSource(graph);
+        // The source must announce the size of the frames: since FFmpeg 9.1 a frame whose size differs from the
+        // configured link is rejected with EINVAL unless the filter supports dynamic sizes (fade does not).
+        VideoBufferSource source = VideoSource(graph, width: 64, height: 48);
         VideoBufferSink sink = VideoBufferSink.Create("out", graph);
         LinkChain(graph, source, Fade.Create("fade", FadeType.In, TimeSpan.Zero, TimeSpan.FromSeconds(1), graph), sink);
 
