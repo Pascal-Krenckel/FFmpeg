@@ -1659,5 +1659,29 @@ public enum CodecID : int
     /// </summary>
     APPLE_APAC = AutoGen._AVCodecID.AV_CODEC_ID_APPLE_APAC,
 
+    /// <summary>ASTC (Adaptive Scalable Texture Compression) image codec.</summary>
+    ASTC = AutoGen._AVCodecID.AV_CODEC_ID_ASTC,
+
+    /// <summary>Panasonic RW2 raw image codec.</summary>
+    RW2 = AutoGen._AVCodecID.AV_CODEC_ID_RW2,
+
+    /// <summary>IMM6 video codec.</summary>
+    IMM6 = AutoGen._AVCodecID.AV_CODEC_ID_IMM6,
+
+    /// <summary>Pulse Code Modulation (PCM) DVD-Audio format.</summary>
+    PCM_DVDA = AutoGen._AVCodecID.AV_CODEC_ID_PCM_DVDA,
+
+    /// <summary>Pulse Code Modulation (PCM) PAMF (PlayStation) format.</summary>
+    PCM_PAMF = AutoGen._AVCodecID.AV_CODEC_ID_PCM_PAMF,
+
+    /// <summary>Adaptive Differential Pulse Code Modulation (ADPCM) Rhetorex format.</summary>
+    ADPCM_RHETOREX = AutoGen._AVCodecID.AV_CODEC_ID_ADPCM_RHETOREX,
+
+    /// <summary>Adaptive Differential Pulse Code Modulation (ADPCM) IMA Citrix format.</summary>
+    ADPCM_IMA_CITRIX = AutoGen._AVCodecID.AV_CODEC_ID_ADPCM_IMA_CITRIX,
+
+    /// <summary>ITU-T T.35 metadata.</summary>
+    ITUT_T35 = AutoGen._AVCodecID.AV_CODEC_ID_ITUT_T35,
+
 }
 

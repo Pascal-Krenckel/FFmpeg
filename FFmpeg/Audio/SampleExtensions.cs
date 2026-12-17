@@ -86,6 +86,7 @@ public static class SampleExtensions
             {
                 case SampleFormat.UInt8:
                 case SampleFormat.UInt8Planar:
+                case SampleFormat.DSD: // one sample is one byte of 8 one-bit samples
                     if (typeof(T) != typeof(byte))
                         throw new ArgumentException($"The type {typeof(T)} does not match the sample format {sampleFormat}");
                     break;
@@ -137,6 +138,9 @@ public static class SampleExtensions
             // Unsigned 8-bit integer format
             SampleFormat.UInt8 => typeof(byte),
             SampleFormat.UInt8Planar => typeof(byte),
+
+            // DSD bitstream, one sample is one byte of 8 one-bit samples
+            SampleFormat.DSD => typeof(byte),
 
             // Signed 16-bit integer format
             SampleFormat.Int16 => typeof(short),

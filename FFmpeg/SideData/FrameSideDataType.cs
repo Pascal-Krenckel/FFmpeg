@@ -214,5 +214,19 @@ public enum FrameSideDataType
     /// </summary>
     RawColorParams = _AVFrameSideDataType.@AV_FRAME_DATA_RAW_COLOR_PARAMS,
 
+    /// <summary>
+    /// Metadata relevant to a downmix procedure in the form of a remixing
+    /// matrix. The payload is an <c>AVDownmixMatrix</c> structure defined in
+    /// <c>libavutil/downmix_info.h</c>.
+    /// </summary>
+    DownmixMatrix = _AVFrameSideDataType.AV_FRAME_DATA_DOWNMIX_MATRIX,
+
+    /// <summary>
+    /// Parameters describing how to combine this gain map with its base image
+    /// to form an alternate rendition. The payload is an <c>AVGainMapParams</c>
+    /// structure defined in <c>libavutil/gain_map.h</c>.
+    /// </summary>
+    GainMapParams = _AVFrameSideDataType.AV_FRAME_DATA_GAIN_MAP_PARAMS,
+
 
 }
